@@ -2,18 +2,21 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#050505">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#07080d">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Audio Visualizer Mobile</title>
+    <title>Flow Visuals — Sesión Continua</title>
     <style>
         :root {
-            --accent: #bb86fc;
-            --accent-2: #03dac6;
-            --glass-bg: rgba(15, 15, 20, 0.55);
-            --glass-border: rgba(255, 255, 255, 0.15);
-            --text: #ffffff;
+            --accent: #7dd3fc;
+            --accent-2: #c084fc;
+            --ok: #34d399;
+            --glass: rgba(12, 14, 22, 0.58);
+            --glass-strong: rgba(14, 16, 26, 0.78);
+            --border: rgba(255, 255, 255, 0.14);
+            --text: #f8fafc;
+            --muted: rgba(248, 250, 252, 0.68);
         }
 
         * {
@@ -22,318 +25,403 @@
             user-select: none;
         }
 
-        body, html {
+        html, body {
             margin: 0;
             padding: 0;
             width: 100%;
             height: 100%;
-            background: #000;
-            overflow: hidden;
-            font-family: system-ui, -apple-system, sans-serif;
+            background: #06070b;
             color: var(--text);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
         }
 
-        canvas {
+        #scene-canvas {
             position: fixed;
-            top: 0;
-            left: 0;
+            inset: 0;
             width: 100vw;
             height: 100vh;
             display: block;
             z-index: 1;
         }
 
-        /* Capa interactiva para tocar y ocultar/mostrar UI */
-        #touch-layer {
+        #tap-backdrop {
             position: fixed;
             inset: 0;
             z-index: 2;
         }
 
-        /* Panel superior de estado */
+        /* Barra Superior */
         .top-bar {
             position: fixed;
-            top: env(safe-area-inset-top, 16px);
-            left: 16px;
-            right: 16px;
+            top: calc(env(safe-area-inset-top, 10px) + 10px);
+            left: 12px;
+            right: 12px;
             z-index: 10;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 8px;
-            transition: opacity 0.4s ease, transform 0.4s ease;
+            transition: opacity 0.35s ease, transform 0.35s ease;
         }
 
-        .pill {
-            background: var(--glass-bg);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid var(--glass-border);
-            border-radius: 999px;
-            padding: 8px 14px;
-            font-size: 12px;
-            font-weight: 600;
+        .top-group {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .chip {
+            background: var(--glass);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid var(--border);
             color: var(--text);
+            border-radius: 999px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
         }
 
-        .pill:active {
-            transform: scale(0.95);
+        .chip:active {
+            transform: scale(0.96);
         }
 
-        .pill.active {
-            border-color: var(--accent-2);
-            color: var(--accent-2);
-            box-shadow: 0 0 12px rgba(3, 218, 198, 0.3);
+        .chip.on {
+            border-color: var(--ok);
+            color: #d1fae5;
+            background: rgba(16, 185, 129, 0.18);
         }
 
-        .status-dot {
+        .dot {
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: #ff5252;
-        }
-        .pill.active .status-dot {
-            background: var(--accent-2);
-            box-shadow: 0 0 8px var(--accent-2);
+            background: #94a3b8;
         }
 
-        /* Panel de control inferior estilo Dock móvil */
-        .control-dock {
+        .chip.on .dot {
+            background: var(--ok);
+            box-shadow: 0 0 8px var(--ok);
+        }
+
+        /* Panel Inferior */
+        .dock {
             position: fixed;
-            bottom: env(safe-area-inset-bottom, 16px);
-            left: 16px;
-            right: 16px;
-            max-width: 600px;
+            bottom: calc(env(safe-area-inset-bottom, 10px) + 10px);
+            left: 12px;
+            right: 12px;
+            max-width: 720px;
             margin: 0 auto;
             z-index: 10;
-            background: var(--glass-bg);
-            backdrop-filter: blur(25px);
-            -webkit-backdrop-filter: blur(25px);
-            border: 1px solid var(--glass-border);
-            border-radius: 24px;
-            padding: 16px;
+            background: var(--glass-strong);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            padding: 14px;
             display: flex;
             flex-direction: column;
-            gap: 14px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
-            transition: opacity 0.4s ease, transform 0.4s ease;
+            gap: 11px;
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+            transition: opacity 0.35s ease, transform 0.35s ease;
         }
 
-        /* Estado oculto (Modo Zen) */
-        .ui-hidden .top-bar {
+        .zen .top-bar {
             opacity: 0;
-            transform: translateY(-30px);
-            pointer-events: none;
-        }
-        .ui-hidden .control-dock {
-            opacity: 0;
-            transform: translateY(40px);
+            transform: translateY(-24px);
             pointer-events: none;
         }
 
-        .row {
+        .zen .dock {
+            opacity: 0;
+            transform: translateY(32px);
+            pointer-events: none;
+        }
+
+        .label-row {
             display: flex;
-            gap: 8px;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--muted);
+            margin-bottom: -4px;
+        }
+
+        .scroll-row {
+            display: flex;
+            gap: 7px;
             overflow-x: auto;
             scrollbar-width: none;
+            padding-bottom: 2px;
         }
-        .row::-webkit-scrollbar { display: none; }
+
+        .scroll-row::-webkit-scrollbar {
+            display: none;
+        }
 
         .btn {
-            flex: 1;
-            min-width: fit-content;
-            padding: 10px 14px;
-            border-radius: 14px;
-            border: 1px solid var(--glass-border);
-            background: rgba(255, 255, 255, 0.08);
-            color: white;
-            font-size: 13px;
+            flex: 0 0 auto;
+            padding: 9px 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
-            text-align: center;
-            transition: all 0.2s;
+            transition: all 0.18s ease;
         }
 
-        .btn:active { transform: scale(0.96); }
+        .btn:active {
+            transform: scale(0.96);
+        }
 
-        .btn.selected {
+        .btn.active {
             background: var(--accent);
-            color: #000;
+            color: #061018;
             border-color: var(--accent);
         }
 
-        .slider-group {
+        .btn.accent-2.active {
+            background: var(--accent-2);
+            color: #12061f;
+            border-color: var(--accent-2);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        @media (max-width: 520px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .control-box {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            padding: 9px 12px;
             display: flex;
-            align-items: center;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .control-top {
+            display: flex;
             justify-content: space-between;
-            gap: 12px;
+            align-items: center;
             font-size: 12px;
-            color: rgba(255, 255, 255, 0.8);
+            color: var(--muted);
+        }
+
+        .control-top strong {
+            color: var(--text);
+            font-weight: 600;
         }
 
         input[type="range"] {
-            flex: 1;
+            width: 100%;
             accent-color: var(--accent);
-            height: 6px;
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 4px;
+            cursor: pointer;
+            margin: 0;
         }
 
-        /* Reproductor de audio oculto/compacto */
-        #audio-player-bar {
+        #local-player {
             display: none;
             align-items: center;
             justify-content: space-between;
-            background: rgba(0,0,0,0.4);
-            padding: 8px 12px;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 12px;
+            padding: 8px 12px;
             font-size: 12px;
         }
 
-        #track-name {
+        #local-title {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 180px;
+            max-width: 210px;
+            color: var(--accent);
+            font-weight: 600;
         }
 
-        .hint-toast {
+        #toast {
             position: fixed;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background: rgba(0, 0, 0, 0.75);
-            backdrop-filter: blur(10px);
-            padding: 12px 20px;
+            z-index: 30;
+            background: rgba(10, 12, 20, 0.85);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 11px 18px;
             border-radius: 999px;
             font-size: 13px;
-            z-index: 20;
             pointer-events: none;
             opacity: 0;
-            transition: opacity 0.3s;
-            border: 1px solid rgba(255,255,255,0.15);
+            transition: opacity 0.25s ease;
             text-align: center;
+            max-width: 82vw;
         }
     </style>
 </head>
 <body>
-
-    <canvas id="glcanvas"></canvas>
-    <div id="touch-layer" onclick="toggleUI()"></div>
-    <div id="toast" class="hint-toast"></div>
+    <canvas id="scene-canvas"></canvas>
+    <div id="tap-backdrop" onclick="toggleZen()"></div>
+    <div id="toast"></div>
 
     <!-- Barra Superior -->
     <div class="top-bar">
-        <button id="wakeLockBtn" class="pill" onclick="toggleWakeLock(event)">
-            <span class="status-dot"></span>
-            <span id="wakeLockText">Pantalla: Normal</span>
-        </button>
-
-        <div style="display: flex; gap: 8px;">
-            <button class="pill" onclick="toggleInvert(event)">Invertir</button>
-            <button class="pill" id="fsBtn" onclick="toggleFullscreen(event)">⛶ Fullscreen</button>
-        </div>
-    </div>
-
-    <!-- Dock de Controles -->
-    <div class="control-dock" onclick="event.stopPropagation()">
-        
-        <!-- Selector de Visuales -->
-        <div class="row">
-            <button class="btn selected" data-mode="0" onclick="setShaderMode(0, this)">1. Túnel Polar</button>
-            <button class="btn" data-mode="1" onclick="setShaderMode(1, this)">2. Fractal Neón</button>
-            <button class="btn" data-mode="2" onclick="setShaderMode(2, this)">3. Ondas Líquidas</button>
-            <button class="btn" data-mode="3" onclick="setShaderMode(3, this)">4. Flujo Estelar</button>
-        </div>
-
-        <!-- Fuentes de Audio -->
-        <div class="row">
-            <button class="btn selected" id="src-auto" onclick="setAudioSource('auto')">⚡ Auto-Beat</button>
-            <button class="btn" id="src-file" onclick="document.getElementById('fileInput').click()">🎵 Música Local</button>
-            <button class="btn" id="src-mic" onclick="setAudioSource('mic')">🎤 Micrófono</button>
-        </div>
-
-        <input type="file" id="fileInput" accept="audio/*" style="display:none" onchange="handleFileUpload(event)">
-
-        <!-- Barra de canción local -->
-        <div id="audio-player-bar">
-            <span id="track-name">Canción.mp3</span>
-            <button class="pill" onclick="togglePlayPause()" id="playPauseBtn" style="padding: 4px 12px;">⏸ Pausar</button>
-        </div>
-
-        <!-- Controles táctiles rápidos -->
-        <div class="slider-group">
-            <span>Reactividad</span>
-            <input type="range" id="gainSlider" min="0.2" max="3.0" step="0.1" value="1.2">
-            <button class="pill" onclick="tapTempo()" style="padding: 6px 12px; border-color: var(--accent);">
-                🥁 Tap: <span id="bpmDisplay">124</span>
+        <div class="top-group">
+            <button id="wake-btn" class="chip" onclick="toggleWakeLock(event)">
+                <span class="dot"></span>
+                <span id="wake-label">Pantalla: Auto</span>
+            </button>
+            <button id="auto-mix-btn" class="chip on" onclick="toggleAutoMix(event)">
+                <span>⟳ Auto-Evolución</span>
             </button>
         </div>
 
-        <div class="slider-group">
-            <span>Color / Tono</span>
-            <input type="range" id="hueSlider" min="0" max="6.28" step="0.05" value="0.5">
-            <button class="pill" onclick="toggleUI()" style="padding: 6px 12px;">👁 Ocultar UI</button>
+        <div class="top-group">
+            <button class="chip" onclick="cyclePalette(event)">🎨 Paleta</button>
+            <button class="chip" onclick="toggleFullscreen(event)">⛶ Fullscreen</button>
         </div>
     </div>
 
-    <audio id="audioElement" loop crossorigin="anonymous"></audio>
+    <!-- Dock Inferior -->
+    <div class="dock" onclick="event.stopPropagation()">
+        <div class="label-row">
+            <span>Diseños (Texturas · Formas · Wireframes)</span>
+            <span id="scene-name">Malla Topográfica</span>
+        </div>
+        <div class="scroll-row" id="scene-buttons">
+            <button class="btn active" data-scene="0">1. Malla Wireframe</button>
+            <button class="btn" data-scene="1">2. Textura Orgánica</button>
+            <button class="btn" data-scene="2">3. Geometría Orbital</button>
+            <button class="btn" data-scene="3">4. Líneas de Flujo</button>
+            <button class="btn" data-scene="4">5. Rejilla Perspectiva</button>
+            <button class="btn" data-scene="5">6. Cristales / Facetas</button>
+            <button class="btn" data-scene="6">7. Ondas de Interferencia</button>
+            <button class="btn" data-scene="7">8. Constelación Dinámica</button>
+        </div>
+
+        <div class="label-row">
+            <span>Ritmo y Audio (Sesión con Audífonos)</span>
+            <span id="tempo-readout">Fluido · 108 BPM</span>
+        </div>
+        <div class="scroll-row">
+            <button class="btn accent-2 active" data-pace="calm">🌙 Calma</button>
+            <button class="btn accent-2" data-pace="groove">🎧 Groove</button>
+            <button class="btn accent-2" data-pace="driving">⚡ Dinámico</button>
+            <button class="btn" onclick="tapTempo()">🥁 Tap BPM</button>
+            <button class="btn" id="src-file" onclick="document.getElementById('audio-file').click()">📁 Audio Local</button>
+            <button class="btn" id="src-mic" onclick="toggleMic()">🎤 Micrófono</button>
+        </div>
+        <input type="file" id="audio-file" accept="audio/*" style="display:none" onchange="loadAudioFile(event)">
+
+        <div id="local-player">
+            <span id="local-title">Pista local</span>
+            <div style="display:flex; gap:6px;">
+                <button class="btn" style="padding:5px 10px;" id="play-toggle" onclick="toggleLocalPlay()">⏸</button>
+                <button class="btn" style="padding:5px 10px;" onclick="clearLocalAudio()">✕</button>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="control-box">
+                <div class="control-top">
+                    <span>Velocidad de sesión</span>
+                    <strong id="speed-val">0.65x</strong>
+                </div>
+                <input type="range" id="speed-slider" min="0.2" max="1.6" step="0.05" value="0.65">
+            </div>
+
+            <div class="control-box">
+                <div class="control-top">
+                    <span>Cambio automático</span>
+                    <strong id="cycle-val">90s</strong>
+                </div>
+                <input type="range" id="cycle-slider" min="20" max="300" step="10" value="90">
+            </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span style="font-size:11px; color:var(--muted);">Toca el fondo para ocultar/mostrar controles · Arrastra para inclinar</span>
+            <button class="btn" style="padding:6px 11px;" onclick="toggleZen()">👁 Zen</button>
+        </div>
+    </div>
+
+    <audio id="audio-el" loop crossorigin="anonymous"></audio>
 
     <script>
-        // ==========================================
-        // 1. GESTIÓN DE PANTALLA ENCENDIDA (WAKE LOCK) & FULLSCREEN
-        // ==========================================
+        // ============================================================
+        // 1. PANTALLA FIJA (WAKE LOCK) + FULLSCREEN + MODO ZEN
+        // ============================================================
         let wakeLock = null;
-        let wakeLockEnabled = false;
+        let wakeWanted = false;
+
+        async function requestWakeLock() {
+            if (!('wakeLock' in navigator)) return false;
+            try {
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => {
+                    updateWakeUI(false);
+                });
+                updateWakeUI(true);
+                return true;
+            } catch (_) {
+                updateWakeUI(false);
+                return false;
+            }
+        }
 
         async function toggleWakeLock(e) {
             if (e) e.stopPropagation();
             if (!('wakeLock' in navigator)) {
-                showToast("Tu navegador no soporta bloqueo de reposo");
+                showToast('Tu navegador no soporta Wake Lock');
                 return;
             }
-            if (!wakeLockEnabled) {
-                try {
-                    wakeLock = await navigator.wakeLock.request('screen');
-                    wakeLockEnabled = true;
-                    updateWakeLockUI(true);
-                    showToast("☀️ Pantalla siempre encendida activada");
-                    wakeLock.addEventListener('release', () => {
-                        if (wakeLockEnabled) updateWakeLockUI(false);
-                    });
-                } catch (err) {
-                    showToast("No se pudo bloquear el reposo");
+            if (!wakeWanted) {
+                wakeWanted = true;
+                const ok = await requestWakeLock();
+                showToast(ok ? 'Pantalla mantenida encendida' : 'No se pudo activar el bloqueo de reposo');
+            } else {
+                wakeWanted = false;
+                if (wakeLock) {
+                    try { await wakeLock.release(); } catch (_) {}
+                    wakeLock = null;
                 }
-            } else {
-                if (wakeLock) await wakeLock.release();
-                wakeLock = null;
-                wakeLockEnabled = false;
-                updateWakeLockUI(false);
-                showToast("Reposo de pantalla normal");
+                updateWakeUI(false);
+                showToast('Reposo de pantalla restaurado');
             }
         }
 
-        function updateWakeLockUI(active) {
-            const btn = document.getElementById('wakeLockBtn');
-            const txt = document.getElementById('wakeLockText');
-            if (active) {
-                btn.classList.add('active');
-                txt.innerText = "Pantalla: Fija";
-            } else {
-                btn.classList.remove('active');
-                txt.innerText = "Pantalla: Normal";
-            }
+        function updateWakeUI(active) {
+            const btn = document.getElementById('wake-btn');
+            const label = document.getElementById('wake-label');
+            btn.classList.toggle('on', active);
+            label.textContent = active ? 'Pantalla: Fija' : 'Pantalla: Auto';
         }
 
-        // Reactivar WakeLock si el usuario vuelve a la pestaña
         document.addEventListener('visibilitychange', async () => {
-            if (wakeLockEnabled && document.visibilityState === 'visible') {
-                try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+            if (wakeWanted && document.visibilityState === 'visible') {
+                await requestWakeLock();
             }
         });
 
@@ -341,333 +429,644 @@
             if (e) e.stopPropagation();
             if (!document.fullscreenElement) {
                 document.documentElement.requestFullscreen().catch(() => {
-                    showToast("Usa 'Agregar a pantalla principal' para fullscreen total");
+                    showToast('Tip: Usa "Agregar a pantalla de inicio" para modo app');
                 });
-                if (!wakeLockEnabled) toggleWakeLock(); // Activa pantalla fija automáticamente
-            } else {
-                document.exitFullscreen();
-            }
-        }
-
-        function toggleUI() {
-            document.body.classList.toggle('ui-hidden');
-            if (document.body.classList.contains('ui-hidden')) {
-                showToast("Toca cualquier parte para mostrar controles");
-            }
-        }
-
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            toast.innerText = msg;
-            toast.style.opacity = 1;
-            clearTimeout(toast.timer);
-            toast.timer = setTimeout(() => { toast.style.opacity = 0; }, 2200);
-        }
-
-        // ==========================================
-        // 2. MOTOR DE AUDIO (AUTO-BEAT, ARCHIVO LOCAL, MIC)
-        // ==========================================
-        let audioCtx, analyser, dataArray, sourceNode, micStream;
-        let audioMode = 'auto'; // 'auto', 'file', 'mic'
-        let bpm = 124;
-        let tapTimes = [];
-        const audioEl = document.getElementById('audioElement');
-
-        function initAudioContext() {
-            if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                analyser = audioCtx.createAnalyser();
-                analyser.fftSize = 256;
-                dataArray = new Uint8Array(analyser.frequencyBinCount);
-            }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
-        }
-
-        async function setAudioSource(mode) {
-            audioMode = mode;
-            document.querySelectorAll('#src-auto, #src-file, #src-mic').forEach(b => b.classList.remove('selected'));
-            document.getElementById(`src-${mode}`).classList.add('selected');
-
-            if (mode !== 'file') {
-                audioEl.pause();
-                document.getElementById('audio-player-bar').style.display = 'none';
-            }
-
-            if (mode === 'auto') {
-                showToast("⚡ Pulso automático sincronizable con Tap Tempo");
-            } else if (mode === 'mic') {
-                initAudioContext();
-                try {
-                    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    const micSource = audioCtx.createMediaStreamSource(micStream);
-                    micSource.connect(analyser);
-                    showToast("🎤 Micrófono activo");
-                } catch (err) {
-                    showToast("Permiso de micrófono denegado");
-                    setAudioSource('auto');
+                if (!wakeWanted) {
+                    wakeWanted = true;
+                    requestWakeLock();
                 }
-            }
-        }
-
-        function handleFileUpload(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-
-            initAudioContext();
-            const url = URL.createObjectURL(file);
-            audioEl.src = url;
-            
-            if (!sourceNode) {
-                sourceNode = audioCtx.createMediaElementSource(audioEl);
-                sourceNode.connect(analyser);
-                analyser.connect(audioCtx.destination);
-            }
-
-            audioEl.play();
-            audioMode = 'file';
-            document.querySelectorAll('#src-auto, #src-file, #src-mic').forEach(b => b.classList.remove('selected'));
-            document.getElementById('src-file').classList.add('selected');
-            
-            document.getElementById('track-name').innerText = file.name;
-            document.getElementById('audio-player-bar').style.display = 'flex';
-            document.getElementById('playPauseBtn').innerText = "⏸ Pausar";
-        }
-
-        function togglePlayPause() {
-            if (audioEl.paused) {
-                audioEl.play();
-                document.getElementById('playPauseBtn').innerText = "⏸ Pausar";
             } else {
-                audioEl.pause();
-                document.getElementById('playPauseBtn').innerText = "▶ Reproducir";
+                document.exitFullscreen().catch(() => {});
             }
         }
+
+        function toggleZen() {
+            document.body.classList.toggle('zen');
+            if (document.body.classList.contains('zen')) {
+                showToast('Modo Zen · Toca la pantalla para mostrar controles');
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.style.opacity = '1';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2100);
+        }
+
+        // ============================================================
+        // 2. MOTOR DE RITMO ADAPTATIVO + AUDIO LOCAL / MICRÓFONO
+        // ============================================================
+        const sceneNames = [
+            'Malla Wireframe',
+            'Textura Orgánica',
+            'Geometría Orbital',
+            'Líneas de Flujo',
+            'Rejilla Perspectiva',
+            'Cristales / Facetas',
+            'Ondas de Interferencia',
+            'Constelación Dinámica'
+        ];
+
+        const palettes = [
+            { bg: '#06070c', a: '#7dd3fc', b: '#c084fc', c: '#38bdf8', wire: 'rgba(186, 230, 253, 0.34)' },
+            { bg: '#070b0a', a: '#34d399', b: '#2dd4bf', c: '#a3e635', wire: 'rgba(167, 243, 208, 0.30)' },
+            { bg: '#0b0710', a: '#f472b6', b: '#a78bfa', c: '#fb7185', wire: 'rgba(251, 207, 232, 0.30)' },
+            { bg: '#0b0906', a: '#fbbf24', b: '#fb923c', c: '#f87171', wire: 'rgba(254, 240, 138, 0.30)' },
+            { bg: '#050911', a: '#60a5fa', b: '#818cf8', c: '#22d3ee', wire: 'rgba(191, 219, 254, 0.32)' }
+        ];
+
+        let currentScene = 0;
+        let paletteIdx = 0;
+        let autoMix = true;
+        let lastSceneSwitch = performance.now();
+
+        let paceMode = 'calm'; // 'calm' | 'groove' | 'driving'
+        let bpm = 108;
+        let tapHistory = [];
+
+        let audioCtx = null;
+        let analyser = null;
+        let freqData = null;
+        let audioSourceType = 'rhythm'; // 'rhythm' | 'file' | 'mic'
+        let mediaElementSource = null;
+        let micStream = null;
+        const audioEl = document.getElementById('audio-el');
+
+        // Configurar botones de escenas
+        document.querySelectorAll('#scene-buttons .btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setScene(parseInt(btn.dataset.scene, 10));
+                lastSceneSwitch = performance.now();
+            });
+        });
+
+        function setScene(idx) {
+            currentScene = ((idx % sceneNames.length) + sceneNames.length) % sceneNames.length;
+            document.querySelectorAll('#scene-buttons .btn').forEach((b, i) => {
+                b.classList.toggle('active', i === currentScene);
+            });
+            document.getElementById('scene-name').textContent = sceneNames[currentScene];
+        }
+
+        function cyclePalette(e) {
+            if (e) e.stopPropagation();
+            paletteIdx = (paletteIdx + 1) % palettes.length;
+            document.documentElement.style.setProperty('--accent', palettes[paletteIdx].a);
+            document.documentElement.style.setProperty('--accent-2', palettes[paletteIdx].b);
+            showToast('Paleta actualizada');
+        }
+
+        function toggleAutoMix(e) {
+            if (e) e.stopPropagation();
+            autoMix = !autoMix;
+            lastSceneSwitch = performance.now();
+            const btn = document.getElementById('auto-mix-btn');
+            btn.classList.toggle('on', autoMix);
+            showToast(autoMix ? 'Auto-evolución activa' : 'Diseño fijo activado');
+        }
+
+        document.querySelectorAll('[data-pace]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                paceMode = btn.dataset.pace;
+                document.querySelectorAll('[data-pace]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                if (paceMode === 'calm') bpm = 92;
+                if (paceMode === 'groove') bpm = 116;
+                if (paceMode === 'driving') bpm = 132;
+                updateTempoLabel();
+            });
+        });
 
         function tapTempo() {
             const now = performance.now();
-            tapTimes.push(now);
-            if (tapTimes.length > 4) tapTimes.shift();
-            if (tapTimes.length >= 2) {
-                let intervals = [];
-                for (let i = 1; i < tapTimes.length; i++) {
-                    intervals.push(tapTimes[i] - tapTimes[i-1]);
-                }
-                const avgMs = intervals.reduce((a, b) => a + b) / intervals.length;
-                bpm = Math.min(200, Math.max(60, Math.round(60000 / avgMs)));
-                document.getElementById('bpmDisplay').innerText = bpm;
+            tapHistory.push(now);
+            if (tapHistory.length > 5) tapHistory.shift();
+            if (tapHistory.length >= 2) {
+                const diffs = [];
+                for (let i = 1; i < tapHistory.length; i++) diffs.push(tapHistory[i] - tapHistory[i - 1]);
+                const avg = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+                bpm = Math.max(60, Math.min(180, Math.round(60000 / avg)));
+                updateTempoLabel();
+                showToast(`Ritmo ajustado a ${bpm} BPM`);
+            } else {
+                showToast('Toca otra vez para medir el ritmo');
             }
         }
 
-        // ==========================================
-        // 3. MOTOR GRÁFICO WEBGL2 (SHADERS AUDIO-REACTIVOS)
-        // ==========================================
-        const canvas = document.getElementById('glcanvas');
-        const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+        function updateTempoLabel() {
+            const names = { calm: 'Calma', groove: 'Groove', driving: 'Dinámico' };
+            document.getElementById('tempo-readout').textContent = `${names[paceMode]} · ${bpm} BPM`;
+        }
 
-        let shaderMode = 0;
-        let invertColors = 0.0;
-        let touchX = 0.5, touchY = 0.5;
-
-        // Interacción táctil directa con los shaders
-        canvas.addEventListener('pointermove', (e) => {
-            touchX = e.clientX / window.innerWidth;
-            touchY = 1.0 - (e.clientY / window.innerHeight);
+        document.getElementById('speed-slider').addEventListener('input', e => {
+            document.getElementById('speed-val').textContent = `${parseFloat(e.target.value).toFixed(2)}x`;
         });
 
-        function setShaderMode(mode, btn) {
-            shaderMode = mode;
-            document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('selected'));
-            btn.classList.add('selected');
+        document.getElementById('cycle-slider').addEventListener('input', e => {
+            document.getElementById('cycle-val').textContent = `${e.target.value}s`;
+        });
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new Ctx();
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 256;
+                analyser.smoothingTimeConstant = 0.85;
+                freqData = new Uint8Array(analyser.frequencyBinCount);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
         }
 
-        function toggleInvert(e) {
-            if (e) e.stopPropagation();
-            invertColors = invertColors > 0.5 ? 0.0 : 1.0;
+        function loadAudioFile(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            ensureAudio();
+            stopMic();
+
+            const url = URL.createObjectURL(file);
+            audioEl.src = url;
+            if (!mediaElementSource) {
+                mediaElementSource = audioCtx.createMediaElementSource(audioEl);
+                mediaElementSource.connect(analyser);
+                analyser.connect(audioCtx.destination);
+            }
+            audioEl.play().catch(() => {});
+            audioSourceType = 'file';
+            document.getElementById('src-file').classList.add('active');
+            document.getElementById('src-mic').classList.remove('active');
+            document.getElementById('local-player').style.display = 'flex';
+            document.getElementById('local-title').textContent = file.name;
+            document.getElementById('play-toggle').textContent = '⏸';
         }
 
-        const vsSource = `
-            attribute vec2 position;
-            void main() {
-                gl_Position = vec4(position, 0.0, 1.0);
+        function toggleLocalPlay() {
+            if (audioEl.paused) {
+                audioEl.play().catch(() => {});
+                document.getElementById('play-toggle').textContent = '⏸';
+            } else {
+                audioEl.pause();
+                document.getElementById('play-toggle').textContent = '▶';
             }
-        `;
-
-        const fsSource = `
-            precision highp float;
-            uniform vec2 u_res;
-            uniform float u_time;
-            uniform float u_bass;
-            uniform float u_mid;
-            uniform float u_high;
-            uniform float u_hue;
-            uniform float u_invert;
-            uniform int u_mode;
-            uniform vec2 u_touch;
-
-            vec3 hsv2rgb(vec3 c) {
-                vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
-                vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-                return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-            }
-
-            mat2 rot(float a) {
-                float s = sin(a), c = cos(a);
-                return mat2(c, -s, s, c);
-            }
-
-            void main() {
-                vec2 uv = (gl_FragCoord.xy - 0.5 * u_res.xy) / min(u_res.x, u_res.y);
-                vec2 tOffset = (u_touch - 0.5) * 0.5;
-                uv += tOffset * 0.3;
-                vec3 col = vec3(0.0);
-
-                if (u_mode == 0) {
-                    // MODO 1: Túnel Polar Alto Contraste (Inspirado en Video 1)
-                    float r = length(uv);
-                    float a = atan(uv.y, uv.x);
-                    float warp = sin(a * 6.0 + u_time * 2.0) * 0.08 * u_mid;
-                    float tunnel = 0.25 / (r + warp + 0.05) + u_time * 1.5 + u_bass * 1.2;
-                    float rings = sin(tunnel * 12.0 + sin(a * 4.0 - u_time) * u_high * 4.0);
-                    float pattern = smoothstep(-0.2, 0.2, rings);
-                    vec3 tint = hsv2rgb(vec3(u_hue / 6.28, 0.6, 1.0));
-                    col = mix(vec3(0.02), tint, pattern) * (1.2 - r * 0.6);
-                } 
-                else if (u_mode == 1) {
-                    // MODO 2: Fractal Caleidoscópico Neón (Inspirado en Video 2)
-                    vec2 z = uv * (1.8 - u_bass * 0.4);
-                    z *= rot(u_time * 0.3);
-                    float d = 0.0;
-                    for (int i = 0; i < 6; i++) {
-                        z = abs(z) / dot(z, z) - (0.75 + sin(u_time * 0.5) * 0.1 + u_mid * 0.15);
-                        z *= rot(0.5 + u_high * 0.3);
-                        d += length(z);
-                    }
-                    float hue = fract(d * 0.08 + u_hue / 6.28 + u_time * 0.1);
-                    col = hsv2rgb(vec3(hue, 0.85, clamp(d * 0.12 * (0.6 + u_bass), 0.0, 1.3)));
-                }
-                else if (u_mode == 2) {
-                    // MODO 3: Ondas Líquidas Orgánicas
-                    vec2 p = uv * 2.5;
-                    for(int i = 1; i < 5; i++) {
-                        float fi = float(i);
-                        p.x += 0.35 / fi * sin(fi * 3.0 * p.y + u_time * 1.5 + u_bass * 2.0);
-                        p.y += 0.35 / fi * cos(fi * 3.0 * p.x + u_time * 1.2 + u_mid * 2.0);
-                    }
-                    float wave = sin(p.x + p.y);
-                    float hue = fract(wave * 0.25 + u_hue / 6.28 + u_high * 0.2);
-                    col = hsv2rgb(vec3(hue, 0.8, 0.5 + 0.5 * wave + u_bass * 0.3));
-                }
-                else {
-                    // MODO 4: Campo de Flujo Estelar / Partículas (Inspirado en Video 4)
-                    vec2 p = uv * 3.0;
-                    p *= rot(u_time * 0.2);
-                    float acc = 0.0;
-                    for (int i = 0; i < 5; i++) {
-                        float fi = float(i);
-                        vec2 q = p + vec2(sin(u_time * 0.7 + fi), cos(u_time * 0.6 + fi)) * (1.0 + u_bass);
-                        float spark = 0.015 / abs(sin(q.x * 4.0 + sin(q.y * 4.0 + u_time)) + u_mid * 0.5);
-                        acc += spark;
-                    }
-                    float hue = fract(length(uv) * 0.4 + u_hue / 6.28 + u_time * 0.15);
-                    col = hsv2rgb(vec3(hue, 0.75, clamp(acc * 0.4, 0.0, 1.5)));
-                }
-
-                if (u_invert > 0.5) {
-                    col = 1.0 - col;
-                }
-
-                gl_FragColor = vec4(col, 1.0);
-            }
-        `;
-
-        function compileShader(type, src) {
-            const s = gl.createShader(type);
-            gl.shaderSource(s, src);
-            gl.compileShader(s);
-            return s;
         }
 
-        const prog = gl.createProgram();
-        gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSource));
-        gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSource));
-        gl.linkProgram(prog);
-        gl.useProgram(prog);
+        function clearLocalAudio() {
+            audioEl.pause();
+            audioEl.removeAttribute('src');
+            document.getElementById('local-player').style.display = 'none';
+            document.getElementById('src-file').classList.remove('active');
+            if (audioSourceType === 'file') audioSourceType = 'rhythm';
+        }
 
-        const buf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
-        const posLoc = gl.getAttribLocation(prog, "position");
-        gl.enableVertexAttribArray(posLoc);
-        gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+        function stopMic() {
+            if (micStream) {
+                micStream.getTracks().forEach(t => t.stop());
+                micStream = null;
+            }
+        }
 
-        const uRes = gl.getUniformLocation(prog, "u_res");
-        const uTime = gl.getUniformLocation(prog, "u_time");
-        const uBass = gl.getUniformLocation(prog, "u_bass");
-        const uMid = gl.getUniformLocation(prog, "u_mid");
-        const uHigh = gl.getUniformLocation(prog, "u_high");
-        const uHue = gl.getUniformLocation(prog, "u_hue");
-        const uInvert = gl.getUniformLocation(prog, "u_invert");
-        const uMode = gl.getUniformLocation(prog, "u_mode");
-        const uTouch = gl.getUniformLocation(prog, "u_touch");
+        async function toggleMic() {
+            if (audioSourceType === 'mic') {
+                stopMic();
+                audioSourceType = 'rhythm';
+                document.getElementById('src-mic').classList.remove('active');
+                showToast('Modo ritmo adaptativo');
+                return;
+            }
+            ensureAudio();
+            clearLocalAudio();
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const micSrc = audioCtx.createMediaStreamSource(micStream);
+                micSrc.connect(analyser);
+                audioSourceType = 'mic';
+                document.getElementById('src-mic').classList.add('active');
+                showToast('Micrófono conectado');
+            } catch (_) {
+                showToast('Permiso de micrófono no disponible');
+            }
+        }
+
+        // ============================================================
+        // 3. MOTOR VISUAL MULTI-DISEÑO (TEXTURAS · FORMAS · WIREFRAMES)
+        // ============================================================
+        const canvas = document.getElementById('scene-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = 0, height = 0, dpr = 1;
+        let tiltX = 0, tiltY = 0;
+        let pointerDown = false, lastX = 0, lastY = 0;
 
         function resize() {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2); // Optimizado para batería móvil
-            canvas.width = window.innerWidth * dpr;
-            canvas.height = window.innerHeight * dpr;
-            gl.viewport(0, 0, canvas.width, canvas.height);
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
         window.addEventListener('resize', resize);
         resize();
 
-        let smoothBass = 0, smoothMid = 0, smoothHigh = 0;
+        canvas.addEventListener('pointerdown', e => {
+            pointerDown = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
 
-        function render(now) {
-            const t = now * 0.001;
-            const gain = parseFloat(document.getElementById('gainSlider').value);
-            const hue = parseFloat(document.getElementById('hueSlider').value);
+        window.addEventListener('pointermove', e => {
+            if (!pointerDown) {
+                tiltX = (e.clientX / Math.max(width, 1) - 0.5) * 0.6;
+                tiltY = (e.clientY / Math.max(height, 1) - 0.5) * 0.6;
+                return;
+            }
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            tiltX = Math.max(-1.2, Math.min(1.2, tiltX + dx * 0.005));
+            tiltY = Math.max(-1.2, Math.min(1.2, tiltY + dy * 0.005));
+        });
 
-            let rawBass = 0, rawMid = 0, rawHigh = 0;
+        window.addEventListener('pointerup', () => { pointerDown = false; });
 
-            if (audioMode === 'auto') {
-                // Pulso procedural sincronizado con BPM
-                const beatFreq = (bpm / 60.0) * Math.PI * 2.0;
-                const kick = Math.pow(Math.max(0, Math.sin(t * beatFreq)), 4.0);
-                const snare = Math.pow(Math.max(0, Math.sin(t * beatFreq * 0.5 + 1.5)), 6.0);
-                rawBass = kick * 0.9;
-                rawMid = snare * 0.7 + Math.sin(t * 3.0) * 0.2;
-                rawHigh = (Math.sin(t * beatFreq * 2.0) * 0.5 + 0.5) * 0.5;
-            } else if (analyser) {
-                analyser.getByteFrequencyData(dataArray);
-                let bSum = 0, mSum = 0, hSum = 0;
-                for (let i = 0; i < 10; i++) bSum += dataArray[i];
-                for (let i = 10; i < 45; i++) mSum += dataArray[i];
-                for (let i = 45; i < 100; i++) hSum += dataArray[i];
-                rawBass = (bSum / 10) / 255.0;
-                rawMid = (mSum / 35) / 255.0;
-                rawHigh = (hSum / 55) / 255.0;
+        let bass = 0.25, mid = 0.25, high = 0.25;
+        let flowTime = 0;
+
+        function sampleAudio(t) {
+            let rawB = 0, rawM = 0, rawH = 0;
+
+            if ((audioSourceType === 'file' || audioSourceType === 'mic') && analyser && freqData) {
+                analyser.getByteFrequencyData(freqData);
+                let b = 0, m = 0, h = 0;
+                for (let i = 0; i < 12; i++) b += freqData[i];
+                for (let i = 12; i < 55; i++) m += freqData[i];
+                for (let i = 55; i < 110; i++) h += freqData[i];
+                rawB = b / (12 * 255);
+                rawM = m / (43 * 255);
+                rawH = h / (55 * 255);
+            } else {
+                // Curva suave de larga duración (evita golpes repetitivos o bruscos)
+                const bps = bpm / 60;
+                const slowWave = 0.5 + 0.5 * Math.sin(t * 0.14);
+                const medWave = 0.5 + 0.5 * Math.sin(t * 0.37 + 1.2);
+                const pulse = 0.5 + 0.5 * Math.sin(t * bps * Math.PI);
+                const amp = paceMode === 'calm' ? 0.22 : paceMode === 'groove' ? 0.38 : 0.52;
+
+                rawB = 0.22 + amp * (0.65 * pulse + 0.35 * slowWave);
+                rawM = 0.20 + amp * (0.60 * medWave + 0.40 * Math.cos(t * 0.23));
+                rawH = 0.16 + amp * (0.50 * Math.sin(t * 0.61 + slowWave * 2.0) * 0.5 + 0.5);
             }
 
-            smoothBass += (rawBass * gain - smoothBass) * 0.25;
-            smoothMid += (rawMid * gain - smoothMid) * 0.2;
-            smoothHigh += (rawHigh * gain - smoothHigh) * 0.2;
-
-            gl.uniform2f(uRes, canvas.width, canvas.height);
-            gl.uniform1f(uTime, t);
-            gl.uniform1f(uBass, smoothBass);
-            gl.uniform1f(uMid, smoothMid);
-            gl.uniform1f(uHigh, smoothHigh);
-            gl.uniform1f(uHue, hue);
-            gl.uniform1f(uInvert, invertColors);
-            gl.uniform1i(uMode, shaderMode);
-            gl.uniform2f(uTouch, touchX, touchY);
-
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-            requestAnimationFrame(render);
+            bass += (rawB - bass) * 0.08;
+            mid += (rawM - mid) * 0.08;
+            high += (rawH - high) * 0.08;
         }
 
-        requestAnimationFrame(render);
+        // 1. Malla Wireframe tridimensional ondulante
+        function drawWireframeMesh(t, pal) {
+            const cols = 22;
+            const rows = 16;
+            const spanX = width * 1.25;
+            const spanY = height * 0.78;
+            const startX = (width - spanX) * 0.5 + tiltX * 140;
+            const startY = height * 0.22 + tiltY * 90;
+
+            ctx.strokeStyle = pal.wire;
+            ctx.lineWidth = 1.1;
+
+            const pts = [];
+            for (let r = 0; r <= rows; r++) {
+                const rowPts = [];
+                const v = r / rows;
+                for (let c = 0; c <= cols; c++) {
+                    const u = c / cols;
+                    const wx = (u - 0.5) * spanX;
+                    const wy = (v - 0.5) * spanY;
+                    const wave =
+                        Math.sin(u * 7.0 + t * 0.75) * (18 + bass * 26) +
+                        Math.cos(v * 6.0 - t * 0.55) * (14 + mid * 22) +
+                        Math.sin((u + v) * 9.0 + t * 0.4) * (8 + high * 14);
+                    const perspective = 0.72 + v * 0.42;
+                    const px = width * 0.5 + wx * perspective + tiltX * (v - 0.5) * 180;
+                    const py = startY + v * spanY + wave * perspective;
+                    rowPts.push({ x: px, y: py });
+                }
+                pts.push(rowPts);
+            }
+
+            for (let r = 0; r <= rows; r++) {
+                ctx.beginPath();
+                for (let c = 0; c <= cols; c++) {
+                    const p = pts[r][c];
+                    if (c === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                }
+                ctx.stroke();
+            }
+
+            ctx.strokeStyle = pal.a + '44';
+            for (let c = 0; c <= cols; c += 2) {
+                ctx.beginPath();
+                for (let r = 0; r <= rows; r++) {
+                    const p = pts[r][c];
+                    if (r === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        // 2. Textura Orgánica de bandas suaves y grano sutil
+        function drawOrganicTexture(t, pal) {
+            const bands = 7;
+            for (let i = 0; i < bands; i++) {
+                const frac = i / (bands - 1);
+                ctx.beginPath();
+                const steps = 48;
+                for (let s = 0; s <= steps; s++) {
+                    const x = (s / steps) * width;
+                    const nx = s / steps;
+                    const y =
+                        height * (0.2 + frac * 0.62) +
+                        Math.sin(nx * Math.PI * 2.5 + t * (0.35 + frac * 0.25) + i) * (28 + bass * 38) +
+                        Math.cos(nx * Math.PI * 4.0 - t * 0.25) * (12 + mid * 20) +
+                        tiltY * 70;
+                    if (s === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.lineTo(width, height);
+                ctx.lineTo(0, height);
+                ctx.closePath();
+
+                const grad = ctx.createLinearGradient(0, height * 0.15, width, height * 0.9);
+                grad.addColorStop(0, i % 2 === 0 ? pal.a + '24' : pal.b + '22');
+                grad.addColorStop(1, pal.c + '10');
+                ctx.fillStyle = grad;
+                ctx.fill();
+
+                ctx.strokeStyle = i % 2 === 0 ? pal.a + '55' : pal.b + '55';
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+            }
+        }
+
+        // 3. Geometría Orbital (anillos, polígonos y wireframes concéntricos)
+        function drawOrbitalGeometry(t, pal) {
+            const cx = width * 0.5 + tiltX * 120;
+            const cy = height * 0.48 + tiltY * 100;
+            const baseR = Math.min(width, height) * 0.14;
+            const rings = 6;
+
+            for (let i = 1; i <= rings; i++) {
+                const r = baseR * i * (0.86 + bass * 0.22);
+                const sides = 3 + ((i + 1) % 6);
+                const rot = t * (0.18 + i * 0.04) * (i % 2 === 0 ? 1 : -1);
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+
+                // Círculo suave
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.strokeStyle = (i % 2 === 0 ? pal.a : pal.b) + '40';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                // Polígono wireframe inscrito
+                ctx.beginPath();
+                for (let s = 0; s <= sides; s++) {
+                    const ang = (s / sides) * Math.PI * 2;
+                    const rad = r * (0.92 + Math.sin(ang * 3 + t * 0.5) * 0.08 * mid);
+                    const px = Math.cos(ang) * rad;
+                    const py = Math.sin(ang) * rad;
+                    if (s === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.strokeStyle = i % 2 === 0 ? pal.b + '88' : pal.c + '88';
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        // 4. Líneas de Flujo continuas
+        function drawFlowLines(t, pal) {
+            const count = 26;
+            for (let i = 0; i < count; i++) {
+                const yBase = ((i + 0.5) / count) * height;
+                ctx.beginPath();
+                for (let x = 0; x <= width; x += 24) {
+                    const nx = x / Math.max(width, 1);
+                    const angle =
+                        Math.sin(nx * 4.2 + t * 0.45 + i * 0.35) * 1.4 +
+                        Math.cos(yBase * 0.012 - t * 0.3) * 0.9;
+                    const py = yBase + Math.sin(angle) * (16 + mid * 24 + bass * 14) + tiltY * 60 * (nx - 0.5);
+                    if (x === 0) ctx.moveTo(x, py);
+                    else ctx.lineTo(x, py);
+                }
+                ctx.strokeStyle = i % 3 === 0 ? pal.a + '55' : (i % 3 === 1 ? pal.b + '50' : pal.c + '45');
+                ctx.lineWidth = 1.3;
+                ctx.stroke();
+            }
+        }
+
+        // 5. Rejilla en Perspectiva (horizonte wireframe)
+        function drawPerspectiveGrid(t, pal) {
+            const horizonY = height * 0.42 + tiltY * 110;
+            const vanishX = width * 0.5 + tiltX * 220;
+
+            // Resplandor suave en el horizonte
+            const glow = ctx.createLinearGradient(0, horizonY - 80, 0, horizonY + 120);
+            glow.addColorStop(0, 'transparent');
+            glow.addColorStop(0.5, pal.a + '26');
+            glow.addColorStop(1, 'transparent');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, horizonY - 80, width, 200);
+
+            // Líneas radiales
+            const rays = 24;
+            ctx.strokeStyle = pal.wire;
+            ctx.lineWidth = 1.1;
+            for (let i = -rays; i <= rays; i++) {
+                const spread = (i / rays) * width * 1.35;
+                ctx.beginPath();
+                ctx.moveTo(vanishX + i * 6, horizonY);
+                ctx.lineTo(vanishX + spread, height * 1.05);
+                ctx.stroke();
+            }
+
+            // Líneas horizontales avanzando suavemente
+            const scroll = (t * 0.35 * (0.6 + bass)) % 1;
+            const bands = 14;
+            for (let b = 0; b < bands; b++) {
+                const p = Math.pow((b + scroll) / bands, 1.75);
+                const y = horizonY + p * (height - horizonY);
+                ctx.strokeStyle = b % 2 === 0 ? pal.a + '55' : pal.b + '44';
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+        }
+
+        // 6. Cristales / Facetas geométricas flotantes
+        function drawCrystalFacets(t, pal) {
+            const count = 9;
+            for (let i = 0; i < count; i++) {
+                const phase = t * 0.25 + i * 1.1;
+                const cx = width * (0.2 + 0.6 * ((Math.sin(phase * 0.7 + i) + 1) * 0.5)) + tiltX * 90;
+                const cy = height * (0.22 + 0.52 * ((Math.cos(phase * 0.55 + i * 1.7) + 1) * 0.5)) + tiltY * 80;
+                const size = (42 + (i % 4) * 24) * (0.88 + bass * 0.22);
+                const rot = phase * 0.6;
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+
+                ctx.beginPath();
+                const pts = 6;
+                for (let k = 0; k < pts; k++) {
+                    const ang = (k / pts) * Math.PI * 2;
+                    const rad = size * (k % 2 === 0 ? 1.0 : 0.68 + mid * 0.2);
+                    const px = Math.cos(ang) * rad;
+                    const py = Math.sin(ang) * rad;
+                    if (k === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+
+                ctx.fillStyle = i % 2 === 0 ? pal.a + '18' : pal.b + '18';
+                ctx.fill();
+                ctx.strokeStyle = i % 2 === 0 ? pal.a + '77' : pal.b + '77';
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        // 7. Ondas de Interferencia armónicas
+        function drawInterferenceWaves(t, pal) {
+            const lines = 32;
+            const ampBase = 16 + bass * 28 + mid * 16;
+
+            for (let i = 0; i < lines; i++) {
+                const norm = (i / (lines - 1)) - 0.5;
+                const yCenter = height * 0.5 + norm * height * 0.68 + tiltY * 70;
+                ctx.beginPath();
+                for (let x = 0; x <= width; x += 18) {
+                    const u = (x / Math.max(width, 1)) - 0.5;
+                    const env = Math.exp(-u * u * 5.5);
+                    const wave1 = Math.sin(u * 14.0 + t * 0.9 + i * 0.25);
+                    const wave2 = Math.cos(u * 9.0 - t * 0.65 - i * 0.18);
+                    const y = yCenter + (wave1 * 0.6 + wave2 * 0.4) * ampBase * env;
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.strokeStyle = i % 2 === 0 ? pal.a + '66' : pal.c + '55';
+                ctx.lineWidth = 1.25;
+                ctx.stroke();
+            }
+        }
+
+        // 8. Constelación Dinámica con conexiones suaves
+        const stars = Array.from({ length: 34 }, (_, idx) => ({
+            bx: ((idx * 73) % 100) / 100,
+            by: ((idx * 137) % 100) / 100,
+            r: 1.8 + (idx % 3) * 1.1,
+            sp: 0.18 + (idx % 5) * 0.05
+        }));
+
+        function drawConstellation(t, pal) {
+            const nodes = stars.map((s, idx) => {
+                const x =
+                    ((s.bx + Math.sin(t * s.sp + idx) * 0.08 + tiltX * 0.12) % 1 + 1) % 1 * width;
+                const y =
+                    ((s.by + Math.cos(t * s.sp * 0.85 + idx * 1.3) * 0.08 + tiltY * 0.12) % 1 + 1) % 1 * height;
+                return { x, y, r: s.r * (0.9 + high * 0.5) };
+            });
+
+            const maxDist = Math.min(width, height) * 0.22;
+            ctx.lineWidth = 1;
+
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const dx = nodes[i].x - nodes[j].x;
+                    const dy = nodes[i].y - nodes[j].y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < maxDist) {
+                        const alpha = Math.floor((1 - dist / maxDist) * 70).toString(16).padStart(2, '0');
+                        ctx.strokeStyle = pal.a + alpha;
+                        ctx.beginPath();
+                        ctx.moveTo(nodes[i].x, nodes[i].y);
+                        ctx.lineTo(nodes[j].x, nodes[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            for (let i = 0; i < nodes.length; i++) {
+                ctx.fillStyle = i % 2 === 0 ? pal.a + 'cc' : pal.b + 'cc';
+                ctx.beginPath();
+                ctx.arc(nodes[i].x, nodes[i].y, nodes[i].r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        let prevNow = performance.now();
+        function frame(now) {
+            const dt = Math.min((now - prevNow) * 0.001, 0.05);
+            prevNow = now;
+
+            const speedMult = parseFloat(document.getElementById('speed-slider').value);
+            const cycleSec = parseFloat(document.getElementById('cycle-slider').value);
+
+            if (autoMix && now - lastSceneSwitch >= cycleSec * 1000) {
+                setScene(currentScene + 1);
+                lastSceneSwitch = now;
+            }
+
+            sampleAudio(now * 0.001);
+            flowTime += dt * speedMult * (0.75 + bass * 0.45);
+
+            const pal = palettes[paletteIdx];
+
+            // Fondo con estela suave para dar profundidad en sesiones largas
+            ctx.fillStyle = pal.bg + 'e6';
+            ctx.fillRect(0, 0, width, height);
+
+            // Orbe ambiental suave
+            const orbX = width * (0.5 + Math.sin(flowTime * 0.22) * 0.25 + tiltX * 0.25);
+            const orbY = height * (0.45 + Math.cos(flowTime * 0.18) * 0.22 + tiltY * 0.25);
+            const orbRadius = Math.max(width, height) * (0.42 + bass * 0.1);
+            const grad = ctx.createRadialGradient(orbX, orbY, 10, orbX, orbY, orbRadius);
+            grad.addColorStop(0, pal.a + '24');
+            grad.addColorStop(0.55, pal.b + '14');
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            if (currentScene === 0) drawWireframeMesh(flowTime, pal);
+            else if (currentScene === 1) drawOrganicTexture(flowTime, pal);
+            else if (currentScene === 2) drawOrbitalGeometry(flowTime, pal);
+            else if (currentScene === 3) drawFlowLines(flowTime, pal);
+            else if (currentScene === 4) drawPerspectiveGrid(flowTime, pal);
+            else if (currentScene === 5) drawCrystalFacets(flowTime, pal);
+            else if (currentScene === 6) drawInterferenceWaves(flowTime, pal);
+            else if (currentScene === 7) drawConstellation(flowTime, pal);
+
+            requestAnimationFrame(frame);
+        }
+
+        requestAnimationFrame(frame);
     </script>
 </body>
 </html>
